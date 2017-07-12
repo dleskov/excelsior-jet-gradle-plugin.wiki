@@ -1,8 +1,11 @@
-The Excelsior JET build process has three stages:
+The Excelsior JET build process has four stages:
 
   * [Test Run](#test-run) (optional)
+  * [Profiling](#profiling) (optional, requires Excelsior JET, Enterprise Edition or Excelsior JET Embedded, version 12 or above)
   * [Compilation](#compilation)
   * [Packaging](#packaging)
+
+There is also a task for [running](#running) the natively compiled application after the build.
 
 ## Test Run
 
@@ -17,9 +20,9 @@ helps Excelsior JET:
   For instance, JavaFX Webkit is not included in the resulting package by default
   due to its size, but if the application used it during a Test Run, it gets included automatically.
 
-* Better optimize your application using the collected execution profile information
+* Better optimize your application using the collected execution profile information.
 
-To perform a Test Run, execute the following Gradle command:
+To conduct a Test Run of a plain Java SE application, execute the following Gradle command:
 
 ```
 gradlew jetTestRun
@@ -35,11 +38,8 @@ to re-use them during automatic application builds without performing a Test Run
 
 It is recommended to perform a Test Run at least once before building your application.
 
-**Note:** 64-bit versions of Excelsior JET do not collect `.usg` profiles yet.
-  So it is recommended to perform a Test Run on the 32-bit version of Excelsior JET at least once.
-
 The profiles will be used by the Startup Optimizer and the
-[Global Optimizer](https://github.com/excelsior-oss/excelsior-jet-gradle-plugin//wiki/Optimization-Settings#global-optimizer).
+[Global Optimizer](Optimization-Settings#global-optimizer).
 
 Your application may require command-line arguments to run. If that is the case,
 set the `runArgs` plugin parameter as follows:
@@ -52,11 +52,107 @@ You may also pass the arguments via the `jet.runArgs` system property as a comma
 (Use "`\`" to escape commas within arguments: `-Djet.runArgs="arg1,Hello\, World"` will be passed
 to your application as `arg1 "Hello, World"`.)
 
+The Test Run procedure for each of the other application types
+has its own peculiarities. Refer to the respective subsections for details:
+
+  * [Test Run for Tomcat Web Applications](Tomcat-Web-Applications#test-run)
+  * [Test Run for Dynamic Libraries](Invocation-Dynamic-Libraries#test-run)
+  * [Test Run for Windows Services](Windows-Services#test-run)
+
+## Profiling
+
+**New in 1.1.0:**
+
+It is no secret that the Oracle HotSpot VM and other advanced language runtimes collect application
+execution profile data and feed to the JIT compiler for better code optimization.
+A lesser known fact is that all popular C++ compilers, free and commercial, implement profile-guided optimization (PGO) as well.
+The main difference is that profile data only has to be collected once on the developer's system
+as a separate build step.
+
+Starting from version 12, Excelsior JET, Enterprise Edition and Excelsior JET Embedded offer PGO as an option.
+In order to use it, you need to invoke an additional profiling task with the following command:
+
+    gradlew jetProfile
+
+The plugin will prepare a special profiling image of the application at `build/jet/appToProfile`and launch it from that directory. At that point, you will need to supply a typical load to your application
+in order to collect a representaive execution profile.
+Upon application exit, the gathered profile will be placed into the `<project.projectDir>/src/main/jetresources` directory.
+Just as for the profiles collected during a Test Run, it is recommended to commit that profile (`.jprof`)
+to VCS to enable the plugin to re-use it during subsequent builds without performing a Profile task.
+Just make sure to re-profile your application after making substantial changes to its source code.
+
+If application requires command-line arguments, set the `runArgs` plugin parameter the same way as for a Test Run.
+
+**Notice**: Multi-app executables have a special command line syntax that enables you to specify a particular main class
+and/or VM arguments in addition to the normal agruments that get passed to the `main()` method.
+If you need to specify any of those, use the `multiApprunArgs` parameter instead of the `runArgs` one.
+You may also pass the arguments to a multi-app aplication via the `jet.multiAppRunArgs` system property as a comma-separated string.
+
+Profiling invocation dynamic libraries and Windows services is a bit more complicated.
+As the plugin cannot run them automatically, it just creates an image at `build/jet/appToProfile`.
+You then need to load the library or start the service from that directory and supply a typical load to it.
+The gathered profile will also be placed into the `<project.projectDir>/src/main/jetresources` directory.
+
+## Execution profiles Configuration Parameters
+
+The plugin has a few configuration parameters for the Test Run and Profile tasks
+that you can specify in the `execProfiles{}` configuration section:
+
+```gradle
+execProfiles {
+}
+```
+
+That section may contain parameters described below.
+
+  * It may be necessary to profile the natively compiled application on a computer other than the one
+    conducting the build, e.g. because profiling requires a specially configured environment.
+    Setting the parameter
+
+        `profileLocally = false`
+
+    forces the plugin to create a special **profiling image**
+    that you can then deploy to such an environment to collect an application execution profile.
+    Note that this parameter is always set to `false` for the cross-compiling flavors of Excelsior JET,
+    e.g. those targeting Linux/ARM.
+
+    You can also set the `jet.create.profiling.image` system property to force the Profile task to create
+    such an image instead of running the generated binary locally.
+
+    An execution profile (`.jprof` file) will be created in the application launch directory upon its exit,
+    and you will need to copy it manually to the `<project.projectDir>/src/main/jetresources` on the build machine
+    to enable PGO.
+
+  * `profilingImageDir = `*`profiling-image-dir`* - directory where the special "profiling" image
+    of the natively compiled application has to be placed.
+
+    By default, points to the `build/jet/appToProfile` directory.
+
+    To facilitate deployment of the profiling image to a reference system when `profileLocally`
+    is set to `false`, the plugin also creates a zip archive that contains a copy of that image,
+    gives it the same base name and places it next to this directory.
+
+  * `daysToWarnAboutOutdatedProfiles = `*`days`* - profile validity threshold in days.
+
+    It is recommended to re-collect all profiles (`.startup`, `.usg`, `.jprof`) periodically as your code base evolves.
+    The plugin issues a warning upon detecting an outdated profile during a build.
+    With this parameter, you can adjust the respective threshold, measured in days,
+    or set it to `0` to disable the warning. The default value is 30.
+
+  * `checkExistence = `*`profile-type`* - force the plugin to check that all or certain
+    application profiles are available before starting a build.
+    Valid values are: `all` , `test-run`, `profile`, `none` (default):
+      - `test-run` - profiles collected by the Test Run task (`.usg`, `.startup`).
+      - `profile` - application executiion profile collected by the Profile task (`.jprof`).
+      - `all` - all profiles (`.usg`, `.startup`, and `.jprof`).
+
+  * `outputDir` and `outputName` parameters control the placement of gathered profiles
+    for both Test Run and Profile tasks.
 
 ## Compilation
 
 The native build is performed in the `jet` subdirectory
-of the Gradle `build` directory.
+of the Gradle ``build/`` directory.
 First, the plugin copies the main application jar to `build/jet/build`,
 and copies all its run time dependencies to `build/jet/build/lib`.
 Then it invokes the Excelsior JET AOT compiler to compile all those jars into a native executable.
@@ -64,7 +160,7 @@ Upon success, it copies that executable and the required Excelsior JET Runtime f
 into the `build/jet/app` directory,
 binds the executable to that copy of the Runtime,
 and copies the contents of the `packageFilesDir` directory recursively
-to `build/jet/app`,
+to ``build/jet/app``,
 if applicable (see [Customizing Package Contents](Customizing-Package-Contents)).
 
 > Your natively compiled application is ready for distribution at this point: you may copy
@@ -75,9 +171,9 @@ if applicable (see [Customizing Package Contents](Customizing-Package-Contents))
 
 ## Packaging
 
+Packaging occurs automatically upon successful compilation.
 By default, the plugin packs the contents of the
-`build/jet/app`
-directory into a zip archive named
+`build/jet/app` directory into a zip archive named
 `<artifactName>.zip`
 so as to aid single file re-distribution.
 
@@ -90,3 +186,14 @@ See also:
 
   * [Excelsior Installer Configurations](Excelsior-Installer-Configurations) (Windows/Linux)
   * [Creating OS X App Bundles And Installers](Creating-OS-X-Application-Bundles-And-Installers)
+
+## Running
+
+After a sucessfull build of the application you may want to run it using the plugin to verify
+that it works as expected.
+
+To run a plain Java SE application or a Tomcat Web application, execute the following Gradle command:
+
+    gradlew jetRun
+
+The Run task uses the `runArgs` and `multiAppRunArgs` plugin parameters described above.

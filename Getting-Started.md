@@ -1,10 +1,19 @@
+## Contents
+
+  * [Plain Java SE Applications](#plain-java-se-applications)
+  * [Other Application Types](#other-application-types)
+  * [Configurations Other Than `mainClass`](#configurations-other-than-mainclass)
+
+
+## Plain Java SE Applications
+
 Excelsior JET Gradle plugin is hosted on Maven Central, so you need to add
 the plugin dependency to the `buildscript{}` configuration
 of your `build.gradle` file first:
 
 ```gradle
 buildscript {
-    ext.jetPluginVersion = '0.9.5'
+    ext.jetPluginVersion = '1.1.0'
     repositories {
         mavenCentral()
     }

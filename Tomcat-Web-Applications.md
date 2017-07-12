@@ -14,19 +14,30 @@ application on a conventional JVM, this has the following benefits:
 * Security and IP protection, as reverse engineering of sensitive application code
   becomes much more expensive and the exposure of yet unknown to you security vulnerabilities is reduced
 
-## Supported Tomcat versions
+## Contents
+
+  * [Supported Tomcat Versions](#supported-tomcat-versions)
+  * [Configuration](#configuration)
+  * [Build Process](#build-process)
+  * [Tomcat Configuration Parameters](#tomcat-configuration-parameters)
+  * [Multiple Web Applications and Tomcat Installation Configuration](#multiple-web-applications-and-tomcat-installation-configuration)
+  * [Test Run](#test-run)
+
+
+## Supported Tomcat Versions
 
 Excelsior JET 11 supports Apache Tomcat 5.0.x (starting from version 5.0.1), 5.5.x, 6.0.x,
 and 7.0.x up to version 7.0.62. Excelsior JET 11.3 adds support for Tomcat 8.0 and Tomcat 7.0.63+ versions.
 
-## Usage
+
+## Configuration
 
 The plugin will treat your Gradle project as a Tomcat Web application project if the `war` plugin is applied **before** the `excelsiorJet` plugin.
 To enable native compilation of your Tomcat Web application, you need to add the plugin dependency to the `buildscript` configuration of the `build.gradle` file, e.g.:
 
 ```gradle
 buildscript {
-    def jetPluginVersion = '0.9.5'
+    def jetPluginVersion = '1.1.0'
     repositories {
         mavenCentral()
     }
@@ -64,7 +75,7 @@ a set of standard examples in the `webapps` directory, which are most likely not
 So it is safe to remove them from the `webapps` directory of the master Tomcat installation, making it empty.
 
 
-## Build process
+## Build Process
 
 During the build of your application, the plugin first copies the master Tomcat installation to the
 `build/jet/build` subdirectory of your project.
@@ -89,7 +100,7 @@ a zip archive named `<artifactName>.zip`
 so as to aid single file re-distribution.
 Other packaging types that are available for plain Java SE applications are supported for Tomcat as well (see above).
 
-## Tomcat configuration parameters
+## Tomcat Configuration Parameters
 
 Most configuration parameters that are available for
 [plain Java SE applications](Plain-Java-SE-Applications]
@@ -144,15 +155,14 @@ you may set within the `tomcat{}` section:
   a `windowsService{}` configuration section as described [here](Windows-Services#windows-service-configuration).
     **Note:** This functionality is only available in Excelsior JET 11.3 and above.
 
-**New in 0.9.5:**
-
 * `allowUserToChangeTomcatPort` -  if you opt for `excelsior-installer` packaging for Tomcat on Windows,
   you may have the Excelsior Installer wizard prompt the user to specify the Tomcat HTTP port during installation
   setting this parameter to `true`.
 
     **Note:** This functionality is only available in Excelsior JET 11.3 and above.
 
-## Multiple Web applications and Tomcat installation configuration
+
+## Multiple Web Applications and Tomcat Installation Configuration
 
 Excelsior JET can also compile multiple Web applications deployed onto a single Tomcat instance.
 
@@ -174,7 +184,8 @@ Similarly, if you need any additional files included in the resulting installati
 place them in the master Tomcat installation as well: the plugin will copy them into the final package
 automatically.
 
-## Test Run of A Tomcat Web Application
+
+## Test Run
 
 You can launch your Tomcat Web application on Excelsior JET JVM using a JIT compiler
 before pre-compiling it to native code using the
@@ -186,3 +197,8 @@ Technically, you can terminate it using <key>Ctrl-C</key>, but that would termin
 and would not constitute a correct Tomcat termination.
 So it is recommended to use the standard Tomcat `shutdown` script for correct Tomcat termination
 at the end of a Test Run. You may launch it from any standard Tomcat installation.
+
+## Profiling
+
+Profiling Tomcat Web applications is supported via the `jetProfile` task.
+However, the same notice as for the Test Run applies: use the standard Tomcat `shutdown` script to ensure correct termination.

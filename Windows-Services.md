@@ -12,6 +12,13 @@ using which it can be installed to/removed from the system. A service can be ins
 (to be launched at system bootstrap) or manual (to be activated later by a user
 through the start button in the Windows Control Panel/Services).
 
+## Contents
+
+  * [Adding Dependency on the Excelsior JET WinService API](#adding-dependency-on-the-excelsior-jet-winservice-api)
+  * [Windows Service Configuration](#windows-service-configuration)
+  * [Test Run](#test-run)
+
+
 ## Adding Dependency on the Excelsior JET WinService API
 
 A Windows service program must register a callback routine (so called control handler)
@@ -34,6 +41,7 @@ dependencies {
 }
 ```
 
+
 ## Windows Service Configuration
 
 To create a Windows Service,
@@ -42,7 +50,7 @@ of the `build.gradle` file, e.g.:
 
 ```gradle
 buildscript {
-    def jetPluginVersion = '0.9.5'
+    def jetPluginVersion = '1.1.0'
     repositories {
         mavenCentral()
     }
@@ -128,10 +136,18 @@ Please note that in this case `arguments` will have the syntax of multi-app exec
 so to pass arguments to your service and not to the Excelsior JET JVM,
 add `"-args"` (without the quotes) as the first argument.
 
-## Test Run of Windows Services
+
+## Test Run
 
 Unfortunately, a service cannot be registered in the system before its compilation,
 so a fully functional Test Run is not available for Windows Services. However, it is recommended
 to add a `public static void main(String args[])` method to your Windows Service main class
 to test your basic application functionality with Test Run.
 
+## Profiling
+
+To enable PGO for a service, use the `jetProfile` task.
+However, as the plugin cannot do the service install-start-stop-uninstall cycle automatically,
+it just creates a special profiling image at `build/jet/appToProfile`.
+You have to resort to some other means to install the service from that directory, start it,
+put under sufficient load to collect a representative profile, then stop the service and uninstall it.
